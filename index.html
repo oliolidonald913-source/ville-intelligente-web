@@ -1,16 +1,84 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ville intelligente ESP32</title>
-  <link rel="stylesheet" href="./css/style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ville intelligente</title><link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div id="login">
+  <div class="boite">
+    <div class="logo">VI</div><h1>Ville intelligente</h1>
+    <input id="user" placeholder="Nom d’utilisateur" autocomplete="username" aria-label="Nom d’utilisateur">
+    <input id="mdp" type="password" placeholder="Mot de passe" autocomplete="current-password" aria-label="Mot de passe">
+    <input id="broker" placeholder="wss://adresse-emqx:8084/mqtt" aria-label="Adresse du broker MQTT">
+    <input id="base" placeholder="Base des topics (ville/demo)" aria-label="Base des topics MQTT">
+    <button id="entrer" class="bleu">Se connecter</button><p id="erreur"></p>
+  </div>
+</div>
+<div id="app" hidden>
+  <header><b><span class="logo petit">VI</span> VILLE INTELLIGENTE</b><span class="actions"><button id="compte" aria-label="Compte" data-icone="personne"></button></span></header>
+  <dialog id="profilModal"><form method="dialog"><div class="avatar" data-icone="personne"></div><b>Opérateur</b><p class="note">Ville intelligente</p>
+    <button id="sortir">Se déconnecter</button> <button>Fermer</button></form></dialog>
   <main>
-    <h1>Ville intelligente ESP32</h1>
-    <p>Remplacez ce fichier par votre code HTML principal.</p>
+    <div id="bandeaux"></div>
+    <p id="retour" role="status" aria-live="polite"></p>
+    <div class="tete page"><h2 id="titre"></h2><p id="fraicheur">Connexion…</p></div>
+    <div id="cartes"></div>
+    <div id="parametres" class="grille" hidden>
+      <div class="carte local" data-icone="cle"><h3>Identifiants</h3>
+        <div class="ligne"><span>Nom d’utilisateur<br><b id="iUser">--</b></span><button data-id="utilisateur">Modifier</button></div>
+        <div class="ligne"><span>Mot de passe de connexion<br><b id="iWeb">••••••••</b></span><button data-id="connexion">Modifier</button></div>
+        <div class="ligne"><span>Mot de passe administrateur<br><b id="iAdmin">••••••••</b></span><button data-id="admin">Modifier</button></div>
+        <p class="note">Administrateur : règles et Wi-Fi de la carte.<br>Oubli : bouton BOOT, 10 s.</p></div>
+      <div class="carte local" data-icone="antenne"><h3>Wi-Fi de la carte</h3>
+        <div class="ligne"><span>Nom du réseau<br><b id="iAp">--</b></span><button data-id="apNom">Modifier</button></div>
+        <div class="ligne"><span>Mot de passe du réseau<br><b id="iApPass">••••••••</b></span><button data-id="apPass">Modifier</button></div>
+        <div class="ligne"><span>Adresse locale</span><b id="iApIp">--</b></div>
+        <p class="note">Un changement redémarre la carte.</p></div>
+      <div class="carte local" id="wifi" data-icone="wifi"><h3>Wi-Fi de la maison</h3>
+        <div class="ligne"><span>Réseau</span><b id="iWifi">--</b></div>
+        <div class="ligne"><span>État</span><b id="iWifiEtat">--</b></div>
+        <p class="note">Réseau 2,4 GHz, testé avant enregistrement.</p>
+        <button id="chercher">Rechercher les réseaux</button>
+        <select id="reseaux" aria-label="Réseaux détectés" hidden></select>
+        <input id="ssid" placeholder="Nom du réseau" aria-label="Nom du réseau" maxlength="32">
+        <input id="pass" type="password" placeholder="Mot de passe" aria-label="Mot de passe du réseau" maxlength="63">
+        <button id="save" class="bleu">Tester et enregistrer</button> <button id="oublier">Oublier ce réseau</button>
+        <p id="wifiStatus" class="note" role="status" aria-live="polite"></p></div>
+      <div class="carte" data-icone="cloche"><h3>Alertes sur ce téléphone</h3>
+        <label class="ligne">Son <input id="aSon" type="checkbox" role="switch"></label>
+        <label class="ligne">Vibration <input id="aVib" type="checkbox" role="switch"></label>
+        <label class="ligne">Notifications du téléphone <input id="aNotif" type="checkbox" role="switch"></label>
+        <p id="notifNote" class="note">Gardez la page ouverte.</p>
+        <button id="aTest">Tester une alerte</button></div>
+      <div class="carte" data-icone="soleil"><h3>Préférences</h3>
+        <label class="ligne">Thème sombre <input id="theme" type="checkbox" role="switch"></label>
+        <p id="wifiNote" class="note" hidden>Identifiants, Wi-Fi et règles : en local uniquement.</p></div>
+      <div class="carte" data-icone="puce"><h3>État du système</h3><div id="systeme"></div>
+        <button id="ping">Tester une commande</button></div>
+    </div>
   </main>
-  <script src="./js/app.js"></script>
+  <nav id="nav"></nav>
+</div>
+<dialog id="dlgForm" class="formulaire"><form id="fForm"><h3 id="fTitre"></h3><p id="fNote" class="note"></p>
+  <div id="fChamps"></div><p id="fErreur" class="perime" role="alert"></p>
+  <button type="button" id="fAnnuler">Annuler</button> <button class="bleu" id="fValider">Confirmer</button></form></dialog>
+<dialog id="dlgRegle" class="formulaire large"><form id="rForm"><h3 id="rTitre"></h3>
+  <label>Nom<input id="rNom" maxlength="40" required placeholder="Ex. : Bac 2 plein la nuit"></label>
+  <label>Déclenchement<select id="rType"><option value="conditions">Selon les capteurs</option><option value="horaire">Selon l’heure</option></select></label>
+  <div id="rConditions"><h4>Si…</h4><div id="rListeC"></div><button type="button" id="rPlusC">Ajouter une condition</button>
+    <p class="note">Conditions lues de haut en bas.</p></div>
+  <div id="rHoraire"><label>Horloge<select id="rHorloge"><option value="simulee">Heure simulée (1 min = 1 h)</option><option value="reelle">Heure réelle (Internet requis)</option></select></label>
+    <div class="cote"><label>De<input id="rDebut" type="time"></label><label>À<input id="rFin" type="time"></label></div><div id="rJours" class="jours"></div></div>
+  <h4>Alors…</h4><div id="rListeA"></div><button type="button" id="rPlusA">Ajouter une action</button>
+  <label class="ligne">Règle active <input id="rActive" type="checkbox" role="switch"></label>
+  <p id="rErreur" class="perime" role="alert"></p>
+  <button type="button" id="rAnnuler">Annuler</button> <button class="bleu">Enregistrer</button></form></dialog>
+<div id="toasts" role="alert"></div>
+<script src="js/app.js"></script>
+<script src="js/alertes.js"></script>
+<script src="js/reglages.js"></script>
+<script src="js/regles.js"></script>
+<script src="js/journal.js"></script>
 </body>
 </html>
